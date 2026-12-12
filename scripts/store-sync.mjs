@@ -1,5 +1,5 @@
 // Copies the extension into a raycast/extensions checkout's extensions/eidos-md folder as the Store takes it: the
-// committed files at HEAD, never the working tree, without the tests, this script, or the test script, which the Store review asks to keep out.
+// committed files at HEAD, never the working tree, without the tests, this script, the Eidos project files, or the test script, which the Store review asks to keep out.
 // Usage: node scripts/store-sync.mjs <raycast-extensions>/extensions/eidos-md
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -11,7 +11,7 @@ if (!target) {
   process.exit(1);
 }
 
-const devOnly = ["test/", "scripts/"];
+const devOnly = ["test/", "scripts/", "AGENTS.md", ".eidosmodules"];
 const listed = execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], { encoding: "utf8" });
 const files = listed.split("\n").filter((file) => file !== "" && !devOnly.some((folder) => file.startsWith(folder)));
 
