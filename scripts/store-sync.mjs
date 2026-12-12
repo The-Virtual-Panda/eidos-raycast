@@ -1,8 +1,8 @@
 // Copies the extension into a raycast/extensions checkout's extensions/eidos-md folder as the Store takes it: the
-// tracked files without the tests, this script, or the test script, which the Store review asks to keep out.
+// committed files at HEAD, never the working tree, without the tests, this script, or the test script, which the Store review asks to keep out.
 // Usage: node scripts/store-sync.mjs <raycast-extensions>/extensions/eidos-md
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const target = process.argv[2];
@@ -12,7 +12,7 @@ if (!target) {
 }
 
 const devOnly = ["test/", "scripts/"];
-const listed = execFileSync("git", ["ls-files"], { encoding: "utf8" });
+const listed = execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], { encoding: "utf8" });
 const files = listed.split("\n").filter((file) => file !== "" && !devOnly.some((folder) => file.startsWith(folder)));
 
 const kept = new Set(files);
@@ -33,10 +33,11 @@ removeStale("");
 
 for (const file of files) {
   mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
-  copyFileSync(file, path.join(target, file));
+  const committed = execFileSync("git", ["show", `HEAD:${file}`], { maxBuffer: 64 * 1024 * 1024 });
+  writeFileSync(path.join(target, file), committed);
 }
 
-const manifestText = readFileSync("package.json", "utf8");
+const manifestText = execFileSync("git", ["show", "HEAD:package.json"], { encoding: "utf8" });
 const manifest = JSON.parse(manifestText);
 delete manifest.scripts.test;
 writeFileSync(path.join(target, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
