@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { blueprintEntry, docEntries, markedSnippet, matches, taskEntry } from "../src/lib/index";
-import { scriptRunner } from "../src/lib/eidos";
+import { findEidos, scriptRunner } from "../src/lib/eidos";
 import { markdownLink, openLink } from "../src/lib/links";
 import {
   distinctNames,
@@ -255,4 +255,15 @@ test("a Windows script is never run through the shell: the extension runs what E
     null,
     "a script it cannot read is not run",
   );
+});
+
+test("a changed eidos Command preference is used at once, not the runner found for the one before", async () => {
+  const folder = mkdtempSync(path.join(tmpdir(), "eidos-command-"));
+  const first = path.join(folder, "eidos-one");
+  const second = path.join(folder, "eidos-two");
+  writeFileSync(first, "");
+  writeFileSync(second, "");
+  assert.equal((await findEidos(first)).file, first);
+  assert.equal((await findEidos(second)).file, second, "the new preference is found");
+  assert.equal((await findEidos(first)).file, first, "going back finds the first again");
 });
