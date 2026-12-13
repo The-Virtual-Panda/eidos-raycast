@@ -214,10 +214,13 @@ test("the links name the project and the page, and a copied link is relative to 
 });
 
 test("a project folder is added once, by its whole path, and shown with ~ for the home folder", () => {
-  assert.deepEqual(withFolders(["/a"], ["/b", "/a", "/b/"]), ["/a", "/b"]);
-  assert.equal(shownFolder("/home/ana/dev", "/home/ana"), "~/dev");
-  assert.equal(shownFolder("/home/ana", "/home/ana"), "~");
-  assert.equal(shownFolder("/home/anabel/dev", "/home/ana"), "/home/anabel/dev");
+  // kept folders are whole paths as path.resolve gives them on this platform (E:\a on Windows)
+  const [a, b] = [path.resolve("/a"), path.resolve("/b")];
+  assert.deepEqual(withFolders([a], ["/b", "/a", "/b/"]), [a, b]);
+  const home = path.resolve("/home/ana");
+  assert.equal(shownFolder(path.join(home, "dev"), home), `~${path.sep}dev`);
+  assert.equal(shownFolder(home, home), "~");
+  assert.equal(shownFolder(path.resolve("/home/anabel/dev"), home), path.resolve("/home/anabel/dev"));
 });
 
 test("projects that share a name are told apart by where each sits in its repository, as the app's tabs are", () => {
