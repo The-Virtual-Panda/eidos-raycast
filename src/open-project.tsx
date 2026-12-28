@@ -8,11 +8,13 @@ import {
   openProject,
   openWorkspace,
   PinActions,
+  projectImage,
   ProjectQuicklink,
   relativeTime,
   usePins,
   useProjects,
   useWorkspaces,
+  workspaceImage,
   WorkspaceQuicklink,
 } from "./shared";
 import { openSections, type Row, type Shown } from "./lib/pins";
@@ -144,7 +146,7 @@ function ProjectItem(props: { row: Extract<Row, { kind: "project" }>; shared: Re
   const { project } = props.row;
   return (
     <List.Item
-      icon={{ source: "icon.png" }}
+      icon={projectImage(project)}
       title={project.name}
       subtitle={shownFolder(project.root)}
       keywords={pathWords(project.root)}
@@ -177,7 +179,7 @@ function WorkspaceItem(props: { row: Extract<Row, { kind: "workspace" }>; shared
   const count = workspace.projects.length;
   return (
     <List.Item
-      icon={Icon.AppWindowGrid2x2}
+      icon={workspaceImage(workspace)}
       title={workspace.name}
       subtitle={shownFolder(workspace.file)}
       keywords={[

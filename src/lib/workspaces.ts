@@ -1,9 +1,10 @@
 // The Eidos workspaces this machine knows (Raycast Extension REQ1, REQ10): the files the app lists in workspaces.json, in
 // its own folder beside projects.json, each read for its name and its projects. Only `workspaces[].file` and
-// `workspaces[].opened` are read from the list, and `eidos_workspace`, `name`, and `projects[].name` and
+// `workspaces[].opened` are read from the list, and `eidos_workspace`, `name`, `look`, and `projects[].name` and
 // `projects[].path` from each file: the contract the CLI and the app keep.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { workspaceLook, type Look } from "./looks";
 
 export const WORKSPACE_EXTENSION = ".eidos-workspace";
 
@@ -18,6 +19,8 @@ export interface Workspace {
   opened: string | null;
   // the names of its projects, in the file's order
   projects: string[];
+  // its own look, as the Launcher draws it
+  look: Look;
 }
 
 // The workspace's name from its file alone: Eidos Home.eidos-workspace is Eidos Home.
@@ -44,7 +47,7 @@ export function readWorkspace(file: string): Workspace | null {
     if (typeof named === "string" && named.trim() !== "") projects.push(named.trim());
     else if (typeof where === "string" && where.trim() !== "") projects.push(path.basename(where.trim()));
   }
-  return { file, name, opened: null, projects };
+  return { file, name, opened: null, projects, look: workspaceLook(raw, file, name) };
 }
 
 // The workspaces the app lists, most recently opened first, each once. A list that is missing or broken gives none,

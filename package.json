@@ -72,7 +72,9 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.11.1",
-    "@raycast/utils": "^2.3.3"
+    "@raycast/utils": "^2.3.3",
+    "lucide-static": "1.57.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

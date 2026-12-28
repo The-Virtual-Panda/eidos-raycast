@@ -17,6 +17,7 @@ import {
   openPage,
   openProject,
   preferences,
+  projectImage,
   ProjectQuicklink,
   usePins,
   useProjects,
@@ -121,7 +122,7 @@ export default function SearchProject(props: { initialRoot?: string }) {
         key={candidate.root}
         title={candidate.name}
         value={candidate.root}
-        icon={{ source: "icon.png" }}
+        icon={projectImage(candidate)}
       />
     ));
   const dropdown = (
@@ -145,7 +146,7 @@ export default function SearchProject(props: { initialRoot?: string }) {
           <Action
             key={candidate.root}
             title={candidate.name}
-            icon={{ source: "icon.png" }}
+            icon={projectImage(candidate)}
             onAction={() => choose(candidate.root)}
           />
         ))}

@@ -1,16 +1,34 @@
 // What both commands share: the preferences, the projects and workspaces lists, the pins, a project's actions, and the
 // view shown when there is no Eidos on this machine (Raycast Extension REQ14).
-import { Action, getPreferenceValues, Icon, Keyboard, List, open } from "@raycast/api";
+import { Action, getPreferenceValues, Icon, Image, Keyboard, List, open } from "@raycast/api";
 import { showFailureToast, useCachedPromise, useLocalStorage } from "@raycast/utils";
 import { spawn } from "node:child_process";
 import { appBinary, EidosError } from "./lib/eidos";
 import { DOWNLOAD_URL, openLink } from "./lib/links";
+import { projectIcon, workspaceIcon, type LookIcon } from "./lib/look-icon";
 import { canMovePin, movePin, togglePin } from "./lib/pins";
 import { appDataDir, knownProjects, type Project } from "./lib/projects";
 import { knownWorkspaces, type Workspace } from "./lib/workspaces";
 
 export function preferences(): Preferences {
   return getPreferenceValues<Preferences>();
+}
+
+// A project's or a workspace's own look as a row's icon (REQ1), drawn as the row is, so the cached lists stay small.
+function asImage(icon: LookIcon): Image.ImageLike {
+  if (icon.kind === "file") return { source: icon.file, mask: Image.Mask.RoundedRectangle };
+  return { source: { light: icon.light, dark: icon.dark } };
+}
+
+// a list cached by a version from before looks has none until it is read again
+const noLook = (name: string) => ({ name, icon: null, color: null, image: null });
+
+export function projectImage(project: Project): Image.ImageLike {
+  return asImage(projectIcon(project.look ?? noLook(project.name)));
+}
+
+export function workspaceImage(workspace: Workspace): Image.ImageLike {
+  return asImage(workspaceIcon(workspace.look ?? noLook(workspace.name)));
 }
 
 // The folders the person added in Project Folders, beside the app's recent projects and the projects folder.
