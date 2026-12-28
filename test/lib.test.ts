@@ -7,6 +7,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { blueprintEntry, docEntries, markedSnippet, matches, taskEntry } from "../src/lib/index";
 import { findEidos, scriptRunner } from "../src/lib/eidos";
+import { canMovePin, movePin, openSections, pinnedFirst, togglePin } from "../src/lib/pins";
+import { knownWorkspaces } from "../src/lib/workspaces";
 import { markdownLink, openLink } from "../src/lib/links";
 import {
   distinctNames,
@@ -116,10 +118,10 @@ test("the registry's projects come first, starred then newest, and it wins over 
   );
   const found = await knownProjects({ dataDir: data });
   assert.deepEqual(
-    found.map((entry) => [entry.name, entry.opened !== null]),
+    found.map((entry) => [entry.name, entry.opened !== null, entry.starred]),
     [
-      ["Northwind", true],
-      ["Acme", true],
+      ["Northwind", true, true],
+      ["Acme", true, false],
     ],
     "starred first, a moved project left out, and the old recent list not read beside the registry",
   );
@@ -134,7 +136,7 @@ test("the registry reads `projects` alone, and a missing or broken file is null"
     path.join(data, "projects.json"),
     JSON.stringify({ projects: [{ root: "/a", added: "y" }, { root: "relative", opened: "x" }, { root: 3 }, null] }),
   );
-  assert.deepEqual(registeredProjects(data), [{ root: "/a", opened: "y" }]);
+  assert.deepEqual(registeredProjects(data), [{ root: "/a", opened: "y", starred: false }]);
 });
 
 test("the projects folder is Documents/Eidos until the app's preferences name another", () => {
@@ -231,9 +233,9 @@ test("projects that share a name are told apart by where each sits in its reposi
   const solo = project(path.join(home, "solo"), "Solo");
   assert.deepEqual(
     distinctNames([
-      { root: academy, name: projectName(academy), opened: null },
-      { root: world, name: projectName(world), opened: null },
-      { root: solo, name: projectName(solo), opened: null },
+      { root: academy, name: projectName(academy), opened: null, starred: false },
+      { root: world, name: projectName(world), opened: null, starred: false },
+      { root: solo, name: projectName(solo), opened: null, starred: false },
     ]).map((entry) => entry.name),
     ["examples · academy", "examples · world", "Solo"],
   );
@@ -269,4 +271,111 @@ test("a changed eidos Command preference is used at once, not the runner found f
   assert.equal((await findEidos(first)).file, first);
   assert.equal((await findEidos(second)).file, second, "the new preference is found");
   assert.equal((await findEidos(first)).file, first, "going back finds the first again");
+});
+
+test("the workspaces are the app's list, newest first, each read from its file, and a list that is missing or broken gives none", () => {
+  const home = mkdtempSync(path.join(tmpdir(), "eidos-raycast-"));
+  const data = path.join(home, "data");
+  mkdirSync(data);
+  assert.deepEqual(knownWorkspaces(data), []);
+  writeFileSync(path.join(data, "workspaces.json"), "{ not json");
+  assert.deepEqual(knownWorkspaces(data), []);
+  writeFileSync(path.join(data, "workspaces.json"), JSON.stringify({ version: 1, workspaces: "no" }));
+  assert.deepEqual(knownWorkspaces(data), []);
+
+  const home1 = path.join(home, "Eidos Home.eidos-workspace");
+  writeFileSync(
+    home1,
+    JSON.stringify({
+      eidos_workspace: 1,
+      name: "  ",
+      projects: [{ id: "a", name: "Core", path: "./core/Blueprints" }, { id: "b", path: "./jira" }, null],
+    }),
+  );
+  const client = path.join(home, "client.eidos-workspace");
+  writeFileSync(
+    client,
+    JSON.stringify({ eidos_workspace: 1, id: "w-1", name: "Client Work", look: { icon: "x" }, projects: [] }),
+  );
+  const newer = path.join(home, "newer.eidos-workspace");
+  writeFileSync(newer, JSON.stringify({ eidos_workspace: 2, name: "Newer", projects: [] }));
+  const notOne = path.join(home, "not.eidos-workspace");
+  writeFileSync(notOne, JSON.stringify({ name: "Not", projects: [] }));
+  const wrongKind = path.join(home, "other.json");
+  writeFileSync(wrongKind, JSON.stringify({ eidos_workspace: 1, name: "Other", projects: [] }));
+  writeFileSync(
+    path.join(data, "workspaces.json"),
+    JSON.stringify({
+      version: 1,
+      workspaces: [
+        { file: home1, opened: "2026-12-01T00:00:00.000Z", left_out: ["b"] },
+        { file: client, opened: "2026-12-20T00:00:00.000Z" },
+        { file: home1, opened: "2026-12-30T00:00:00.000Z" },
+        { file: newer, opened: "2026-12-21T00:00:00.000Z" },
+        { file: notOne, opened: "2026-12-21T00:00:00.000Z" },
+        { file: wrongKind, opened: "2026-12-21T00:00:00.000Z" },
+        { file: path.join(home, "gone.eidos-workspace"), opened: "2026-12-21T00:00:00.000Z" },
+        { file: "relative.eidos-workspace", opened: "2026-12-21T00:00:00.000Z" },
+        null,
+      ],
+    }),
+  );
+  assert.deepEqual(knownWorkspaces(data), [
+    { file: client, name: "Client Work", opened: "2026-12-20T00:00:00.000Z", projects: [] },
+    { file: home1, name: "Eidos Home", opened: "2026-12-01T00:00:00.000Z", projects: ["Core", "jira"] },
+  ]);
+});
+
+function pretend(root: string, starred = false) {
+  return { root, name: path.basename(root), opened: null, starred };
+}
+
+test("a pin is added last and taken off in place, and moves only among the pins shown", () => {
+  assert.deepEqual(togglePin(["/a"], "/b"), ["/a", "/b"]);
+  assert.deepEqual(togglePin(["/a", "/b", "/c"], "/b"), ["/a", "/c"]);
+  const pins = ["/a", "/hidden", "/b", "/c"];
+  const shown = ["/a", "/b", "/c"];
+  assert.equal(canMovePin(shown, "/a", -1), false, "the first cannot move up");
+  assert.equal(canMovePin(shown, "/c", 1), false, "the last cannot move down");
+  assert.equal(canMovePin(shown, "/hidden", 1), false, "a pin not shown has no moves");
+  assert.deepEqual(
+    movePin(pins, shown, "/b", -1),
+    ["/b", "/hidden", "/a", "/c"],
+    "past the hidden pin, which keeps its place",
+  );
+  assert.deepEqual(movePin(pins, shown, "/b", 1), ["/a", "/hidden", "/c", "/b"]);
+  assert.deepEqual(movePin(pins, shown, "/a", -1), pins, "a move that cannot be made changes nothing");
+});
+
+test("Open Project's sections list each project and workspace once, and the type chosen filters every one", () => {
+  const projects = [pretend("/star", true), pretend("/one"), pretend("/two"), pretend("/pinned-star", true)];
+  const workspaces = [
+    { file: "/w.eidos-workspace", name: "W", opened: null, projects: [] },
+    { file: "/v.eidos-workspace", name: "V", opened: null, projects: [] },
+  ];
+  const pins = ["/two", "/gone", "/v.eidos-workspace", "/pinned-star"];
+  const paths = (rows: Array<{ path: string }>) => rows.map((row) => row.path);
+  const all = openSections(projects, workspaces, pins, "all");
+  assert.deepEqual(
+    paths(all.pinned),
+    ["/two", "/v.eidos-workspace", "/pinned-star"],
+    "in pin order, a gone pin not shown",
+  );
+  assert.deepEqual(paths(all.starred), ["/star"]);
+  assert.deepEqual(paths(all.workspaces), ["/w.eidos-workspace"]);
+  assert.deepEqual(paths(all.projects), ["/one"]);
+  const onlyProjects = openSections(projects, workspaces, pins, "projects");
+  assert.deepEqual(paths(onlyProjects.pinned), ["/two", "/pinned-star"]);
+  assert.deepEqual(paths(onlyProjects.workspaces), []);
+  const onlyWorkspaces = openSections(projects, workspaces, pins, "workspaces");
+  assert.deepEqual(paths(onlyWorkspaces.pinned), ["/v.eidos-workspace"]);
+  assert.deepEqual([...onlyWorkspaces.starred, ...onlyWorkspaces.projects], []);
+});
+
+test("Search Project lists the pinned projects first, in pin order, then the rest as they came", () => {
+  const { pinned, rest } = pinnedFirst(
+    [pretend("/a"), pretend("/b"), pretend("/c")],
+    ["/c", "/w.eidos-workspace", "/a"],
+  );
+  assert.deepEqual([pinned.map((one) => one.root), rest.map((one) => one.root)], [["/c", "/a"], ["/b"]]);
 });

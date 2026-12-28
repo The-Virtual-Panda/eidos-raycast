@@ -11,6 +11,8 @@ export interface Project {
   name: string;
   // when Eidos MD last opened it, as an ISO time; null for one found only in a folder
   opened: string | null;
+  // starred in the app's project registry
+  starred: boolean;
 }
 
 const SKIPPED = new Set(["node_modules", "dist"]);
@@ -31,7 +33,7 @@ export function isProject(folder: string): boolean {
 // The machine's project registry, starred first, then most recently opened first. Only `projects[].root`,
 // `projects[].opened`, and `projects[].starred` are read: that is the contract the CLI and the app keep (REQ10). null
 // when the file is missing or unreadable, so an app from before the registry still gives its recent list.
-export function registeredProjects(dataDir: string): Array<{ root: string; opened: string }> | null {
+export function registeredProjects(dataDir: string): Array<{ root: string; opened: string; starred: boolean }> | null {
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(path.join(dataDir, "projects.json"), "utf8"));
@@ -54,7 +56,7 @@ export function registeredProjects(dataDir: string): Array<{ root: string; opene
     if (when) entries.push({ root, opened: when, starred: starred === true });
   }
   entries.sort((a, b) => Number(b.starred) - Number(a.starred) || b.opened.localeCompare(a.opened));
-  return entries.map(({ root, opened }) => ({ root, opened }));
+  return entries;
 }
 
 // The app's recent list from before the registry, newest first, read only when there is no registry. Only
@@ -182,12 +184,13 @@ export async function knownProjects(
   const dataDir = options.dataDir ?? appDataDir();
   const seen = new Set<string>();
   const out: Project[] = [];
-  const recent = options.includeRecent === false ? [] : (registeredProjects(dataDir) ?? recentProjects(dataDir));
-  for (const { root, opened } of recent) {
+  const recent: Array<{ root: string; opened: string; starred?: boolean }> =
+    options.includeRecent === false ? [] : (registeredProjects(dataDir) ?? recentProjects(dataDir));
+  for (const { root, opened, starred } of recent) {
     const key = path.resolve(root);
     if (seen.has(key) || !isProject(key)) continue;
     seen.add(key);
-    out.push({ root: key, name: projectName(key), opened });
+    out.push({ root: key, name: projectName(key), opened, starred: starred === true });
   }
   const found = (
     await Promise.all([
@@ -201,7 +204,7 @@ export async function knownProjects(
     const key = path.resolve(root);
     if (seen.has(key)) continue;
     seen.add(key);
-    rest.push({ root: key, name: projectName(key), opened: null });
+    rest.push({ root: key, name: projectName(key), opened: null, starred: false });
   }
   const named = distinctNames([...out, ...rest]);
   const recentCount = out.length;
