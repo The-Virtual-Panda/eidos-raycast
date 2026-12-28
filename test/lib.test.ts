@@ -10,7 +10,15 @@ import { findEidos, scriptRunner } from "../src/lib/eidos";
 import { canMovePin, movePin, openSections, pinnedFirst, togglePin } from "../src/lib/pins";
 import { knownWorkspaces } from "../src/lib/workspaces";
 import { projectLook, workspaceLook } from "../src/lib/looks";
-import { escapeXml, letterOf, lookColors, projectIcon, tileHue, workspaceIcon } from "../src/lib/look-icon";
+import {
+  escapeXml,
+  letterOf,
+  lookColors,
+  lucideShapes,
+  projectIcon,
+  tileHue,
+  workspaceIcon,
+} from "../src/lib/look-icon";
 import { markdownLink, openLink } from "../src/lib/links";
 import {
   distinctNames,
@@ -533,4 +541,8 @@ test("a workspace's mark is its image, else its icon, else the hub, in its color
   assert.deepEqual(drawn(workspaceIcon(look({ image: "/w/W.workspace-image.png" }))), {
     file: "/w/W.workspace-image.png",
   });
+});
+
+test("a Lucide icon keeps every attribute of its shapes, the numbered ones of a line included", () => {
+  assert.match(lucideShapes("lucide:gamepad-2") ?? "", /<line(?= )(?=[^>]* x1="6")(?=[^>]* x2="10")(?=[^>]* y1="11")/);
 });
